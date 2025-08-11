@@ -1,19 +1,18 @@
 # 農業資料PDF ベクトルデータベース化システム
 
-このシステムは、農業関連のPDF資料をPineconeベクトルデータベースにアップロードして、効率的な検索を可能にするためのツールです。
+このシステムは、農業関連のPDF/Excel（.xlsx/.xlsm）資料をテキスト化し、Pineconeベクトルデータベースにアップロードして、効率的な検索を可能にするためのツールです。
 
 ## 📁 ファイル構成
 
 ```
 Pinecornアップロード用/
-├── アップロード用/          # PDFファイルを格納するフォルダ（.gitignoreで除外）
-├── summary.json作成.py      # PDFからテキスト抽出してJSON作成
-├── dataupload.py           # セキュアなアップロードスクリプト（環境変数対応）
+├── アップロード用/          # 資料（PDF, XLSX, XLSM）を格納するフォルダ（.gitignoreで除外）
+├── summary.json作成.py      # PDF/Excel からテキスト抽出して JSON 作成（pdfminer フォールバック対応）
+├── dataupload.py           # セキュアなアップロードスクリプト（.env 環境変数対応）
 ├── requirements.txt        # 必要なライブラリ一覧
-├── env_example.txt         # 環境変数設定テンプレート
 ├── .gitignore              # Git除外設定
-├── summary.json           # 生成される中間ファイル（.gitignoreで除外）
-└── README.md              # このファイル
+├── summary.json            # 生成される中間ファイル（.gitignoreで除外）
+└── README.md               # このファイル
 ```
 
 ## 🚀 セットアップ手順
@@ -24,56 +23,53 @@ Pinecornアップロード用/
 pip install -r requirements.txt
 ```
 
-### 2. APIキーの設定
+### 2. APIキーの設定（.env を使用・推奨）
 
-#### 方法A: 直接設定（開発・テスト用）
+プロジェクト直下に `.env` を作成し、以下を記載してください。
 
-`dataupload.py`の以下の箇所にAPIキーを設定してください：
+```
+OPENAI_API_KEY=your-openai-api-key-here
+PINECONE_API_KEY=your-pinecone-api-key-here
 
-```python
-# === APIキーをハードコード（短期間利用用／セキュリティ注意） ===
-OPENAI_API_KEY = "your-openai-api-key-here"
-PINECONE_API_KEY = "your-pinecone-api-key-here"
+# Pinecone インデックス設定（必要に応じて変更）
+PINECONE_INDEX_NAME=nougyo01
+PINECONE_CLOUD=aws
+PINECONE_REGION=us-east-1
+
+# 実行設定（任意）
+BATCH_SIZE=10
+MAX_TEXT_LENGTH=2000
 ```
 
-#### 方法B: 環境変数使用（本番環境推奨）
+`dataupload.py` は `load_dotenv(override=True)` により `.env` を優先して読み込みます。
 
-1. `env_example.txt`を`.env`にコピー：
-   ```bash
-   cp env_example.txt .env
-   ```
+実行:
+```bash
+python dataupload.py
+```
 
-2. `.env`ファイルにAPIキーを設定：
-   ```
-   OPENAI_API_KEY=your-openai-api-key-here
-   PINECONE_API_KEY=your-pinecone-api-key-here
-   ```
+**⚠️ セキュリティ注意**: `.env` は `.gitignore` 済みです。公開リポジトリに実キーを含めないでください。
 
-3. スクリプトを実行：
-   ```bash
-   python dataupload.py
-   ```
+### 3. 資料ファイル（PDF/Excel）の配置
 
-**⚠️ セキュリティ注意**: 本番環境では必ず環境変数を使用してください。
-
-### 3. PDFファイルの配置
-
-`アップロード用`フォルダに処理したいPDFファイルを配置してください。
+`アップロード用` フォルダに処理したい資料ファイルを配置してください。
+- 対応拡張子: `.pdf`, `.xlsx`, `.xlsm`
 
 **注意**: 大きなPDFファイル（100MB以上）はGitHubにアップロードされません。ローカル環境でのみ使用してください。
 
 ## 📋 実行手順
 
-### Step 1: PDFからテキスト抽出とJSON作成
+### Step 1: 資料からテキスト抽出して JSON 作成
 
 ```bash
 python summary.json作成.py
 ```
 
 **処理内容**:
-- `アップロード用`フォルダ内のPDFファイルを読み込み
-- PyPDF2を使用してテキストを抽出
-- `summary.json`ファイルを生成
+- `アップロード用` フォルダ内の PDF / XLSX / XLSM を読み込み
+- PDF: PyPDF2 で抽出し、失敗・文字化け時は pdfminer.six にフォールバック
+- Excel: openpyxl で全シート・全セルを走査してテキスト化
+- `summary.json` を生成（各レコードには `chunk_id`, `資料説明`, `file_name` を格納）
 
 **出力例**:
 ```
@@ -83,16 +79,16 @@ python summary.json作成.py
 [INFO] 24 件の資料を summary.json にまとめました。
 ```
 
-### Step 2: ベクトル化とPineconeアップロード
+### Step 2: ベクトル化と Pinecone へアップロード
 
 ```bash
 python dataupload.py
 ```
 
 **処理内容**:
-- `summary.json`を読み込み
-- OpenAIの埋め込みモデルでベクトル化
-- Pineconeにアップロード
+- `summary.json` を読み込み
+- OpenAI の埋め込みモデル `text-embedding-3-small`（1536次元）でベクトル化
+- ベクトルを正規化して Pinecone にアップロード（メタデータに `chunk_id`, `sum`, `file_name` を保存）
 
 **出力例**:
 ```
@@ -128,7 +124,7 @@ Exception: The official Pinecone python package has been renamed from `pinecone-
 **問題**: 埋め込みモデルとPineconeインデックスの次元が合わない
 
 **現在の設定**:
-- 使用モデル: `text-embedding-ada-002` (1536次元)
+- 使用モデル: `text-embedding-3-small` (1536次元)
 - Pineconeインデックス: 1536次元
 
 **エラーメッセージ例**:
@@ -199,7 +195,8 @@ MemoryError: Unable to allocate array
 ```json
 {
   "chunk_id": "元のチャンクID",
-  "sum": "PDFから抽出されたテキスト内容"
+  "sum": "PDF/Excelから抽出されたテキスト内容",
+  "file_name": "元ファイル名（例: document.xlsx）"
 }
 ```
 
@@ -233,3 +230,4 @@ MemoryError: Unable to allocate array
 - エラーハンドリングの強化
 - セキュアな環境変数対応版に統合
 - GitHubリポジトリ対応（.gitignore追加）
+- 2025年8月: Excel（.xlsx/.xlsm）対応、PDF抽出フォールバック（pdfminer）追加、`file_name` メタデータ追加、`.env` 優先読み込み、埋め込みモデルを `text-embedding-3-small` に更新
