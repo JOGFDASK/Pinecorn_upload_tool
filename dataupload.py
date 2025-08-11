@@ -9,8 +9,8 @@ from openai import OpenAI
 import os
 from dotenv import load_dotenv
 
-# 環境変数を読み込み
-load_dotenv()
+# 環境変数を読み込み（.env を優先して上書き）
+load_dotenv(override=True)
 
 # === 環境変数からAPIキーを取得（セキュア） ===
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
@@ -76,7 +76,7 @@ def sanitize_text(text):
 def generate_embedding(text):
     response = client.embeddings.create(
         input=text,
-        model="text-embedding-ada-002"  # 1024次元のベクトルを生成
+        model="text-embedding-3-small"  # 1536次元のベクトル
     )
     return response.data[0].embedding
 
@@ -120,7 +120,8 @@ for i, item in enumerate(data, start=1):
         "metadata": {
             # メタデータには元のchunk_idと資料説明を保存
             "chunk_id": original_chunk_id,
-            "sum": description
+            "sum": description,
+            "file_name": item.get("file_name", "")
         }
     })
 
