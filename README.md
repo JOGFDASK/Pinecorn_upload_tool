@@ -6,14 +6,13 @@
 
 ```
 Pinecornアップロード用/
-├── アップロード用/          # PDFファイルを格納するフォルダ
-│   ├── 01_共通編.pdf
-│   ├── 02_水稲編.pdf
-│   └── ... (その他のPDFファイル)
+├── アップロード用/          # PDFファイルを格納するフォルダ（.gitignoreで除外）
 ├── summary.json作成.py      # PDFからテキスト抽出してJSON作成
-├── dataupload.py           # JSONからベクトル化してPineconeにアップロード
+├── dataupload.py           # セキュアなアップロードスクリプト（環境変数対応）
 ├── requirements.txt        # 必要なライブラリ一覧
-├── summary.json           # 生成される中間ファイル
+├── env_example.txt         # 環境変数設定テンプレート
+├── .gitignore              # Git除外設定
+├── summary.json           # 生成される中間ファイル（.gitignoreで除外）
 └── README.md              # このファイル
 ```
 
@@ -50,9 +49,9 @@ PINECONE_API_KEY = "your-pinecone-api-key-here"
    PINECONE_API_KEY=your-pinecone-api-key-here
    ```
 
-3. セキュア版を使用：
+3. スクリプトを実行：
    ```bash
-   python dataupload_secure.py
+   python dataupload.py
    ```
 
 **⚠️ セキュリティ注意**: 本番環境では必ず環境変数を使用してください。
@@ -60,6 +59,8 @@ PINECONE_API_KEY = "your-pinecone-api-key-here"
 ### 3. PDFファイルの配置
 
 `アップロード用`フォルダに処理したいPDFファイルを配置してください。
+
+**注意**: 大きなPDFファイル（100MB以上）はGitHubにアップロードされません。ローカル環境でのみ使用してください。
 
 ## 📋 実行手順
 
@@ -230,3 +231,5 @@ MemoryError: Unable to allocate array
 - 2025年8月: 初回作成
 - Pineconeライブラリの最新版に対応
 - エラーハンドリングの強化
+- セキュアな環境変数対応版に統合
+- GitHubリポジトリ対応（.gitignore追加）
